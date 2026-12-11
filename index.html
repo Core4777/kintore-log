@@ -220,7 +220,7 @@ textarea{width:100%;min-height:120px;font-size:14px;border:1px solid var(--line)
 </div>
 <div class="wrap"><div class="plates" id="plates"></div></div>
 </div>
-<div class="banner" id="banner" hidden><div class="wrap"><span>サンプルの記録を表示しています。編集もできます。</span><button id="clearSample">空にして記録を始める</button></div></div>
+<div class="banner" id="banner" hidden><div class="wrap"><span>はじめに体のデータ（性別・年齢・身長・体重）を入れてください。基礎代謝の計算に使います。</span><button id="clearSample">入力する</button></div></div>
 
 <main class="wrap">
 <div class="cols">
@@ -315,21 +315,6 @@ const ACT=[
 const ACTK=Object.fromEntries(ACT.map(a=>[a.k,a]));
 
 const emptyDay=()=>({meals:{b:{st:0,items:[]},l:{st:0,items:[]},d:{st:0,items:[]},s:{st:0,items:[]}},ex:[],act:[]});
-const sampleDay=()=>({sample:true,meals:{
-  b:{st:1,items:[]},
-  l:{st:2,items:[{id:uid(),n:'鮭おにぎり',kc:180,p:5,f:1.5,c:38,q:1,bc:'4900000000017'},{id:uid(),n:'サラダチキン プレーン',kc:115,p:25,f:1.5,c:0.5,q:1},{id:uid(),n:'カフェラテ',kc:140,p:7,f:6,c:14,q:1}]},
-  d:{st:2,items:[{id:uid(),n:'豚の生姜焼き定食',kc:820,p:32,f:30,c:100,q:1}]},
-  s:{st:2,items:[{id:uid(),n:'プロテイン（水割り）',kc:145,p:25,f:2,c:6,q:1}]}},
- ex:[{id:uid(),t:'c',n:'エアロバイク',met:6.8,min:20,int:1,kc:150},{id:uid(),t:'w',n:'アブドミナル',kg:50,reps:10,sets:3}],
- act:[{id:uid(),k:'trs',v:60},{id:uid(),k:'walk',v:1}],wt:70.2,water:5,memo:'よく眠れた。脚は少し筋肉痛'});
-function sampleHistory(){
-  const L=[['ヨーグルトとバナナ',190,8,3,33],['鮭おにぎり',180,5,1.5,38],['親子丼',690,30,18,95],['鶏むね肉のサラダ',320,35,12,14],['カレーライス',850,22,28,120],['ざるそば',330,13,2,64],['プロテイン（水割り）',145,25,2,6]];
-  const it=i=>({id:uid(),n:L[i][0],kc:L[i][1],p:L[i][2],f:L[i][3],c:L[i][4],q:1});
-  for(let i=1;i<=10;i++){const d=new Date();d.setDate(d.getDate()-i);const k=key(d);if(days[k])continue;
-    days[k]={sample:true,meals:{b:i%3?{st:2,items:[it(0)]}:{st:1,items:[]},l:{st:2,items:[it(i%2?1:5),it(3)]},d:{st:2,items:[it(i%4?2:4)]},s:i%2?{st:2,items:[it(6)]}:{st:1,items:[]}},
-      ex:i%2?[{id:uid(),t:'w',n:'アブドミナル',kg:45+(i<5?5:0),reps:10,sets:3},{id:uid(),t:'c',n:'エアロバイク',met:6.8,min:20,int:1,kc:''}]:i%5===0?[{id:uid(),t:'c',n:'ランニング',met:8.3,min:25,int:1,kc:''}]:[],
-      act:[{id:uid(),k:'trs',v:60},{id:uid(),k:'walk',v:1+(i%3)*.5}],wt:r1(70.2+i*.08+((i*7)%5-2)*.1),water:4+i%4}}
-}
 
 let P={sex:'m',age:28,h:172,w:70,base:1.2,lv:1,goal:2,custom:[],foods:{},recent:[]};
 const dim=d=>new Date(d.getFullYear(),d.getMonth()+1,0).getDate();
@@ -349,7 +334,7 @@ async function loadDay(k){
   let v=null;
   if(db){try{const s=await db.doc(dPath(k)).get();if(s.exists)v=JSON.parse(JSON.stringify(s.data()))}catch(e){}}
   else v=LS.get('day:'+k);
-  if(!v)v=(isSample&&k===today)?sampleDay():emptyDay();
+  if(!v||v.sample)v=emptyDay();
   days[k]=v;return v;
 }
 function startLocal(){const p=LS.get('profile');if(p){P={...P,...p};isSample=false}}
@@ -383,10 +368,10 @@ function render(){
   const dd=['日','月','火','水','木','金','土'][cur.getDay()];
   $('#dlabel').textContent=(k===today?'今日 ':'')+(cur.getMonth()+1)+'/'+cur.getDate()+'（'+dd+'）';
   $('#next').disabled=k>=today;
-  $('#banner').hidden=!day.sample;
-  const need=needPerDay(cur),hit=-C.bal>=need;
-  $('#bal').className='big num '+(P.goal>0?(hit?'good':'bad'):'');
-  $('#goalLine').innerHTML=P.goal>0?`目標 1日 −${r0(need)} kcal（月 −${esc(P.goal)}kg）：`+(hit?'<b class="ok">達成</b>':`<b>あと ${r0(need+C.bal)} kcal 足りません</b>`):'';
+  $('#banner').hidden=!!P.set;
+  const need=needPerDay(cur),hit=-C.bal>=need,full=['b','l','d'].every(m=>day.meals[m].st!==0);
+  $('#bal').className='big num '+(P.goal>0&&full?(hit?'good':'bad'):'');
+  $('#goalLine').innerHTML=P.goal>0?`目標 1日 −${r0(need)} kcal（月 −${esc(P.goal)}kg）：`+(!full?'朝・昼・夜を記録すると判定します':hit?'<b class="ok">達成</b>':`<b>あと ${r0(need+C.bal)} kcal 足りません</b>`):'';
   $('#bal').innerHTML=(C.bal>0?'+':C.bal<0?'−':'')+Math.abs(r0(C.bal)).toLocaleString()+'<small>kcal</small>';
   $('#balNote').textContent=C.bal<0?'消費が上回っています（体脂肪 約'+r0(-C.bal/7.2)+' g 分）':'摂取が上回っています（体脂肪 約'+r0(C.bal/7.2)+' g 分）';
   const mx=Math.max(C.F.t.kc,C.burn,1),w=v=>(v/mx*100).toFixed(2)+'%';
@@ -548,7 +533,7 @@ async function loadAll(){
   if(allLoaded)return;
   if(db){try{const qs=await db.collection('data/users/'+uidU+'/lists/days').get();for(const s of qs.docs){const v=JSON.parse(JSON.stringify(s.data()));const k=v.date||s.id;if(k&&!days[k])days[k]=v}allLoaded=true}catch(e){}}
   else{try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('kt:day:')){const d=k.slice(7);if(!days[d])days[d]=LS.get('day:'+d)}}}catch(e){}allLoaded=true}
-  if(isSample){if(!days[today])days[today]=sampleDay();sampleHistory()}
+  for(const k of Object.keys(days))if(days[k]?.sample)days[k]=emptyDay();
 }
 function info(day){
   if(!day)return{rec:false};
@@ -670,9 +655,9 @@ document.addEventListener('click',e=>{
 });
 $('#prev').onclick=()=>{const d=new Date(cur);d.setDate(d.getDate()-1);go(d)};
 $('#next').onclick=()=>{const d=new Date(cur);d.setDate(d.getDate()+1);if(key(d)<=today)go(d)};
-$('#clearSample').onclick=()=>{const old={...days};for(const k of Object.keys(days))if(days[k]?.sample)delete days[k];const k=key(cur);days[k]=emptyDay();saveDay(k);render();toast('空にしました',()=>{days=old;render()})};
+$('#clearSample').onclick=()=>{const d=$('#prof');d.open=true;d.scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>$('#pAge').focus({preventScroll:true}),400)};
 for(const[id,f,num]of[['#pSex','sex'],['#pAge','age',1],['#pH','h',1],['#pW','w',1],['#pBase','base',1],['#pLv','lv',1]])
-  $(id).addEventListener('input',e=>{const v=num?+e.target.value:e.target.value;if(num&&!(v>0))return;P[f]=v;saveProfile();render()});
+  $(id).addEventListener('input',e=>{const v=num?+e.target.value:e.target.value;if(num&&!(v>0))return;P[f]=v;P.set=true;saveProfile();render()});
 
 /* ---------- boot ---------- */
 startLocal();fillProfile();go(new Date()).then(route).then(loadAll).then(()=>location.hash==='#calendar'?renderCal():render());
